@@ -1,0 +1,486 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Proje Islam Library</title>
+    
+    <!-- PWA Setup -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1e3799">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3135/3135715.png">
+    
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Vazirmatn:wght@200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Leaflet Map CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loader-overlay">
+        <div class="spinner"></div>
+        <div class="loading-text">جاری بارکردن داتایێ...</div>
+    </div>
+
+    <!-- OFFLINE OVERLAY -->
+    <div id="offline-overlay">
+        <i class="fas fa-wifi-slash" style="font-size:4rem; color:var(--text-light); margin-bottom:20px;"></i>
+        <h3 style="color:var(--text-main);">ئینتەرنێت نینە!</h3>
+        <p style="color:var(--text-light);">تکایە دڵنیابە لە هەبوونی هێڵی ئینتەرنێت</p>
+        <button class="btn btn-primary" onclick="window.location.reload()" style="margin-top:20px; width:auto; padding:10px 30px;">نوێکرنەوە 🔄</button>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast-container"></div>
+    
+    <!-- PREVIEW MODAL -->
+    <div id="preview-modal">
+        <div class="preview-header">
+            <div style="font-weight:bold; color:var(--text-main);" data-lang="preview">چاڤخشاندن 📖</div>
+            <div onclick="app.closePreview()" style="font-size:1.5rem; cursor:pointer;"><i class="fas fa-times"></i></div>
+        </div>
+        <div class="preview-content" id="preview-container"></div>
+    </div>
+    
+    <!-- VERIFICATION MODAL -->
+    <div id="verify-modal">
+        <div class="verify-box">
+            <h2 style="color:var(--text-main); margin-bottom:10px;" data-lang="enter_code">تکایە کۆدێ بنڤیسە</h2>
+            <p style="color:var(--text-light); margin-bottom:20px; font-size:0.9rem;" data-lang="code_desc">کۆد د ئاگەهداریان دا هاتیە بۆ تە.</p>
+            <input type="tel" id="verify-input" class="auth-input code-input" maxlength="4" placeholder="XXXX">
+            <button id="btn-submit-verify" class="btn btn-primary" onclick="app.submitVerify()" data-lang="confirm_btn">پشتڕاستکرن</button>
+            <button class="btn btn-outline" onclick="app.closeVerifyModal()" style="border:none; color:var(--text-light); margin-top:10px;">پاشگەزبوون</button>
+        </div>
+    </div>
+
+    <!-- AUTH OVERLAY -->
+    <div id="auth-overlay" class="hidden">
+        <div class="auth-box">
+            <div class="auth-close" onclick="app.toggleAuthOverlay()"><i class="fas fa-times"></i></div>
+            <div class="auth-logo"><i class="fas fa-kaaba"></i></div>
+            
+            <div id="login-form">
+                <h2 style="margin-bottom:20px; text-align:center;" data-lang="login">چوونە ژوور</h2>
+                <input type="tel" id="login-phone" class="auth-input" placeholder="ژمارا مۆبایلێ (07xxxxxxxxx)" maxlength="11">
+                <input type="password" id="login-pass" class="auth-input" placeholder="وشەی نهێنی (Password)">
+                <button class="btn-auth" onclick="app.login()" data-lang="login_btn">چوونە ژوور</button>
+                <p style="margin-top:15px; font-size:0.9rem; color:var(--text-light); text-align:center;">
+                    <span data-lang="no_account">تە هەژمار نینە؟</span> 
+                    <span onclick="app.switchAuth('register')" style="color:var(--primary); cursor:pointer; font-weight:bold;" data-lang="create">دروستکرن</span>
+                </p>
+            </div>
+            
+            <div id="register-form" class="hidden">
+                <h2 style="margin-bottom:20px; text-align:center;" data-lang="new_account">هەژمارا نوێ</h2>
+                <input type="text" id="reg-name" class="auth-input" placeholder="ناڤێ سیانی">
+                <input type="tel" id="reg-phone" class="auth-input" placeholder="ژمارا مۆبایلێ (07xxxxxxxxx)" maxlength="11">
+                <input type="password" id="reg-pass" class="auth-input" placeholder="وشەی نهێنی (Password)">
+                
+                <div class="radio-group">
+                    <input type="radio" name="gender" id="g-male" value="Kur" class="radio-input" checked>
+                    <label for="g-male" class="radio-label">کوڕ <i class="fas fa-male"></i></label>
+                    <input type="radio" name="gender" id="g-female" value="Keç" class="radio-input">
+                    <label for="g-female" class="radio-label">کچ <i class="fas fa-female"></i></label>
+                </div>
+                
+                <div style="display:flex; gap:10px;">
+                    <input type="number" id="reg-age" class="auth-input" placeholder="ژی (عەمر)" style="flex:1;">
+                    <select id="reg-city" class="auth-input" style="flex:2;">
+                        <option value="Duhok">دهۆک</option>
+                    </select>
+                </div>
+
+                <input type="text" id="reg-address" class="auth-input" placeholder="ناڤنیشان (تاخ)">
+                
+                <button class="btn-auth" onclick="app.register()" data-lang="register_btn">تۆمارکرن</button>
+                <p style="margin-top:15px; font-size:0.9rem; color:var(--text-light); text-align:center;">
+                    <span data-lang="have_account">تە هەژمار هەیە؟</span>
+                    <span onclick="app.switchAuth('login')" style="color:var(--primary); cursor:pointer; font-weight:bold;" data-lang="login">چوونە ژوور</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAP MODAL -->
+    <div id="map-modal" class="hidden">
+        <div class="map-modal-content">
+            <div class="map-modal-header">
+                <h3 style="color:var(--text-main);" data-lang="map_modal_title">دیارکرنا جهی ل سەر نەخشەی</h3>
+                <div onclick="app.closeMapModal()" style="font-size:1.5rem; cursor:pointer;"><i class="fas fa-times"></i></div>
+            </div>
+            <div class="map-search-box">
+                <input type="text" id="map-search-input" placeholder="">
+                <button type="button" onclick="app.searchMapLocation()"><i class="fas fa-search"></i></button>
+            </div>
+            <div id="map-container" style="width: 100%; height: 300px; background-color: #eee; border-radius: 10px; margin-bottom: 12px;"></div>
+            <div class="map-info-panel" id="map-info-panel">
+                <div class="map-info-title" data-lang="map_summary_title">زانیاریێن شوێن</div>
+                <div class="map-info-row"><span class="map-info-k" data-lang="map_label_city">باژێڕ</span><span class="map-info-v" id="map-sum-city">—</span></div>
+                <div class="map-info-row"><span class="map-info-k" data-lang="map_label_address">ناڤنیشان</span><span class="map-info-v" id="map-sum-address">—</span></div>
+                <div class="map-info-row"><span class="map-info-k" data-lang="map_label_landmark">نیشانەک</span><span class="map-info-v" id="map-sum-landmark">—</span></div>
+                <div class="map-info-row"><span class="map-info-k" data-lang="map_label_coords">کۆردینات</span><span class="map-info-v" id="map-sum-coords">—</span></div>
+                <div class="map-info-row map-info-reverse"><span class="map-info-k" data-lang="map_reverse">ناڤنیشانا نەخشەی</span><span class="map-info-v" id="map-sum-reverse">—</span></div>
+            </div>
+            <div class="map-hint-text" data-lang="map_hint">نیشانەیا سۆر بگرە و ببە سەر جهێ خۆ یان کلیک ل سەر نەخشەی بکە</div>
+            <button type="button" class="btn btn-primary" onclick="app.confirmMapLocation()" style="width: 100%;" data-lang="map_confirm">هەڵبژاردنی ئەم شوێنە ✅</button>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="main-app">
+        <header>
+            <div class="brand">
+                <i class="fas fa-quran" style="font-size:1.4rem; color:var(--accent);"></i>
+                <span class="brand-text">proje islam library</span>
+            </div>
+            <div class="header-actions">
+                <div id="lang-selector">
+                    <div class="icon-btn" onclick="app.toggleLangMenu()"><i class="fas fa-globe"></i></div>
+                    <div class="lang-dropdown" id="lang-menu">
+                        <div class="lang-opt" onclick="app.setLang('arabic')">العربية</div>
+                        <div class="lang-opt" onclick="app.setLang('badini')">Badînî</div>
+                        <div class="lang-opt" onclick="app.setLang('sorani')">سۆرانی</div>
+                    </div>
+                </div>
+                <div style="position:relative;">
+                    <div class="icon-btn" onclick="app.toggleNotif()">
+                        <i class="far fa-bell"></i>
+                        <div id="notif-dot" class="notif-dot"></div>
+                    </div>
+                    <div id="notif-dropdown"></div>
+                </div>
+                <div class="icon-btn" onclick="app.toggleTheme()">
+                    <i class="fas fa-moon" id="theme-icon"></i>
+                </div>
+                <div id="header-user-status" onclick="app.nav('profile', document.querySelectorAll('.nav-item')[2])" style="font-size:0.8rem; font-weight:bold; color:var(--primary); cursor:pointer;">
+                    <i class="far fa-user"></i>
+                </div>
+            </div>
+        </header>
+
+        <section id="home" class="screen active">
+            <!-- UPDATED SEARCH WITH FILTER TOGGLE -->
+            <div class="search-container">
+                <div class="search-box">
+                    <input type="text" class="search-input" id="search-input" placeholder="لێگەریان..." oninput="app.advancedSearch()">
+                    <i class="fas fa-search search-icon"></i>
+                </div>
+                <div class="sort-btn" onclick="app.toggleFilterPanel()">
+                    <i class="fas fa-sliders-h" style="font-size:1.1rem;"></i>
+                </div>
+            </div>
+
+            <!-- NEW ADVANCED FILTER PANEL -->
+            <div id="filter-panel" style="display:none;">
+                <div class="filter-input-row">
+                    <input type="text" id="filter-author" class="filter-input" placeholder="ناڤێ نڤیسەری / وەرگێڕی" oninput="app.advancedSearch()">
+                </div>
+                <div class="filter-input-row">
+                    <input type="number" id="filter-min-price" class="filter-input" placeholder="کێمترین نرخ" oninput="app.advancedSearch()">
+                    <input type="number" id="filter-max-price" class="filter-input" placeholder="زۆرترین نرخ" oninput="app.advancedSearch()">
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:0.8rem; color:var(--text-light);">ڕیزبەندی:</span>
+                    <select id="filter-sort" class="filter-select" onchange="app.advancedSearch()">
+                        <option value="default">ئاسایی</option>
+                        <option value="low-high">نرخ: کێم ➡️ زۆر</option>
+                        <option value="high-low">نرخ: زۆر ➡️ کێم</option>
+                    </select>
+                </div>
+            </div>
+            
+            <h4 style="padding:0 20px; color:var(--text-light); font-size:0.9rem;" data-lang="libraries">پەرتووکخانە</h4>
+            <div class="stories-container" id="stories-list"></div>
+            
+            <div class="categories" id="home-categories">
+                <div class="cat-chip active" data-filter="all" onclick="app.filter('all', this)" data-lang="all">هەمی</div>
+                <div class="cat-chip" data-filter="discounted" onclick="app.filter('discounted', this)" data-lang="discount_filter">داشکاندن 🔥</div>
+                <div class="cat-chip" data-filter="favorites" onclick="app.filter('favorites', this)" data-lang="fav">دڵخواز ❤️</div>
+                <div id="dynamic-category-chips" class="dynamic-category-chips"></div>
+                <div class="cat-chip" data-filter="city" onclick="app.filter('city', this)" data-lang="city_filter">باژێڕ</div>
+            </div>
+            
+            <div id="city-filters" class="categories" style="display:none; margin-top:-10px;"></div>
+
+            <div class="grid" id="book-grid"></div>
+            <div class="request-box">
+                <h3 style="font-size:1rem; color:var(--primary);" data-lang="req_title">کتێبەکەت نەدۆزیەوە؟</h3>
+                <p style="font-size:0.8rem; color:var(--text-light); margin-bottom:10px;" data-lang="req_desc">ناڤێ پەرتووکێ بنڤیسە، ئەم دێ بۆ تە دابین کەین.</p>
+                <div class="req-input-row">
+                    <input type="text" id="req-book-input" class="req-input" placeholder="ناڤێ پەرتووکێ...">
+                    <button class="btn-req" onclick="app.requestBook()" data-lang="send">هنارتن</button>
+                </div>
+            </div>
+            <div style="height:100px;"></div> 
+        </section>
+
+        <section id="cart" class="screen">
+            <div style="padding:20px;">
+                <h2 style="margin-bottom:20px; color:var(--text-main);" data-lang="cart_title">سەبەتەیا کڕینێ</h2>
+                <div id="cart-list"></div>
+                <div style="background:var(--bg-card); padding:20px; border-radius:20px; margin-top:20px; box-shadow:var(--shadow);">
+                    
+                    <div id="points-redeem-section" style="display:none;">
+                        <div class="points-redeem-box">
+                            <div>
+                                <div style="font-size:0.8rem; opacity:0.9;">خاڵێن تە: <span id="my-current-points">0</span></div>
+                                <div style="font-weight:bold;">داشکاندن ب خاڵان</div>
+                            </div>
+                            <select id="points-select" style="padding:5px; border-radius:10px; border:none; color:black;">
+                                <option value="0">هەڵبژێرە</option>
+                            </select>
+                            <button class="redeem-btn" onclick="app.applyPointsDiscount()">چالاک بکە</button>
+                        </div>
+                        <p id="points-msg" style="font-size:0.75rem; margin-top:5px; color:var(--success); text-align:center;"></p>
+                    </div>
+
+                    <div class="coupon-box">
+                        <input type="text" id="coupon-input" class="coupon-input" placeholder="CODE">
+                        <button class="btn-apply" onclick="app.applyCoupon()">Check</button>
+                    </div>
+                    <div id="coupon-msg" style="font-size:0.8rem; margin:5px 0 15px; color:var(--success); min-height:18px;"></div>
+                    
+                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                        <span style="color:var(--text-light);" data-lang="price">نرخ</span>
+                        <span id="sub-total">0 IQD</span>
+                    </div>
+                    
+                    <!-- DELIVERY SECTION -->
+                    <div class="delivery-box">
+                        <div class="delivery-header">
+                            <i class="fas fa-truck-moving"></i> &nbsp; زانیاریێن گەهاندنێ
+                        </div>
+                        <div class="delivery-body">
+                            <!-- City Selection -->
+                            <div class="input-group">
+                                <label class="delivery-label">باژێڕ / دەڤەر</label>
+                                <select id="delivery-city-select" class="delivery-select" onchange="app.updateCartUI()">
+                                    <option value="">-- هەڵبژێرە --</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Detailed Address -->
+                            <div class="input-group">
+                                <label class="delivery-label">ناڤنیشان (تاخ - جادە)</label>
+                                <input type="text" id="delivery-address" class="delivery-input" placeholder="نموونە: دهۆک، تاخێ ماسی...">
+                            </div>
+
+                            <div class="btn-map" id="btn-map-loc" onclick="app.openMapModal()">
+                                <i class="fas fa-map-marked-alt"></i> <span id="map-btn-text" data-lang="map_pick_btn">دەستنیشانکرنا جهی ب نەخشەی</span>
+                            </div>
+
+                            <div id="delivery-map-preview-wrap" class="delivery-map-preview-wrap hidden">
+                                <div class="delivery-label map-preview-label" data-lang="map_preview_title">پێشبینینا نەخشەی</div>
+                                <div id="delivery-map-preview" class="delivery-map-preview"></div>
+                                <a id="delivery-map-open-ext" class="map-open-ext-link" href="#" target="_blank" rel="noopener" data-lang="map_open_google">Google Maps</a>
+                            </div>
+
+                            <!-- Landmark -->
+                            <div class="input-group">
+                                <label class="delivery-label">نیشانەک (Landmark)</label>
+                                <input type="text" id="delivery-landmark" class="delivery-input" placeholder="نموونە: نێزیک مزگەفتا...">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                        <span style="color:var(--info);">گەهاندن (Delivery)</span>
+                        <span id="delivery-fee">0 IQD</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                        <span style="color:var(--danger);" data-lang="discount">داشکاندن</span>
+                        <span id="discount-val">0 IQD</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:20px; font-size:1.2rem; font-weight:800; color:var(--text-main); border-top:1px dashed #ccc; padding-top:10px;">
+                        <span data-lang="total">کۆیێ گشتی</span>
+                        <span id="final-total" style="color:var(--primary);">0 IQD</span>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="app.smartCheckout()">
+                        <i class="fas fa-check-circle" style="font-size:1.4rem;"></i>
+                        <span data-lang="checkout">تەمامکرنا داواکاریێ</span>
+                    </button>
+                </div>
+            </div>
+            <div style="height:100px;"></div>
+        </section>
+
+        <section id="profile" class="screen">
+            <div id="profile-guest" class="hidden" style="text-align:center; padding:50px 20px;">
+                <i class="fas fa-user-lock" style="font-size:4rem; color:var(--text-light); margin-bottom:20px;"></i>
+                <h2 data-lang="guest_title">تکایە وەرە ژوور</h2>
+                <p style="color:var(--text-light); margin-bottom:30px;" data-lang="guest_desc">بۆ دیتنا داواکاری و زانیاریێن خۆ، پێدڤیە بچیە ژوور.</p>
+                <button class="btn btn-primary" onclick="app.toggleAuthOverlay()" data-lang="login_btn">چوونە ژوور / تۆمارکرن</button>
+            </div>
+
+            <div id="profile-user" class="hidden">
+                <div class="profile-header">
+                    <div class="edit-fab" onclick="app.toggleEditMode()">
+                        <i class="fas fa-edit" id="edit-icon"></i>
+                    </div>
+                    <div class="avatar-container">
+                        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" class="avatar">
+                    </div>
+                    <h2 id="p-name-display">User Name</h2>
+                    <p id="p-phone-display" style="opacity:0.8;">0750...</p>
+                    <div class="points-badge">
+                        <i class="fas fa-star"></i> <span id="p-points-display">0</span> <span data-lang="points">خال</span>
+                    </div>
+                </div>
+
+                <div class="profile-card">
+                    <h3 style="margin-bottom:15px; border-bottom:1px solid var(--border-color); padding-bottom:10px; color:var(--text-main);" data-lang="personal_info">زانیاریێن کەسی</h3>
+                    
+                    <!-- Notification Button -->
+                    <button class="btn btn-outline" onclick="app.enableNotifications()" style="margin-bottom:20px; font-size:0.9rem;">
+                        <i class="fas fa-bell"></i> چالاککرنا ئاگەهداریان 🔔
+                    </button>
+
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-user"></i> <span data-lang="name">ناڤ</span></span>
+                        <span class="info-val" id="val-name">...</span>
+                        <input type="text" id="inp-name" class="edit-input hidden">
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-phone"></i> <span data-lang="phone">مۆبایل</span></span>
+                        <span class="info-val" id="val-phone">...</span>
+                        <input type="tel" id="inp-phone" class="edit-input hidden" disabled>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-city"></i> <span>باژێڕ</span></span>
+                        <span class="info-val" id="val-city">...</span>
+                        <select id="inp-city" class="edit-input hidden"></select>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-map-marker-alt"></i> <span data-lang="address">ناڤنیشان</span></span>
+                        <span class="info-val" id="val-address">...</span>
+                        <input type="text" id="inp-address" class="edit-input hidden">
+                    </div>
+                    <div id="save-btn-container" class="hidden" style="margin-top:20px;">
+                        <button class="btn btn-primary" onclick="app.saveProfileChanges()" data-lang="save">پاشەکەوتکرن</button>
+                    </div>
+                </div>
+
+                <button onclick="app.logout()" id="btn-logout-edit" class="btn-logout-styled hidden">
+                    <span data-lang="logout">دەرکەڤتن ژ هەژمارێ</span> <i class="fas fa-sign-out-alt"></i>
+                </button>
+
+                <div class="live-orders-container">
+                    <h3 class="live-title">
+                        <i class="fas fa-history"></i> <span data-lang="my_orders">داواکاری و چاڤەڕێبوون</span>
+                    </h3>
+                    <div id="live-orders-list"></div>
+                </div>
+                
+                <div style="height:120px;"></div>
+            </div>
+        </section>
+
+        <nav class="nav-bar">
+            <div class="nav-item active" onclick="app.nav('home', this)"><i class="fas fa-home"></i></div>
+            <div class="nav-item" onclick="app.nav('cart', this)">
+                <i class="fas fa-shopping-bag"></i>
+                <div class="badge" id="cart-count">0</div>
+            </div>
+            <div class="nav-item" onclick="app.nav('profile', this)"><i class="fas fa-user-circle"></i></div>
+        </nav>
+    </div>
+
+    <div id="product-modal" class="modal">
+        <div class="modal-body-scroll">
+        <div class="modal-hero">
+            <div class="modal-hero-overlay"></div>
+            <img src="" id="m-img" alt="">
+            <div class="modal-btn-row">
+                <div class="modal-btn-icon" onclick="app.closeModal()" role="button" aria-label="داخستن"><i class="fas fa-times"></i></div>
+                <div class="modal-btn-icon" onclick="app.shareBook()" role="button" aria-label="هاوبەشکردن"><i class="fas fa-share-alt"></i></div>
+            </div>
+        </div>
+        
+        <div class="modal-content-container">
+            <div class="m-header-info">
+                <div class="m-tags-row">
+                    <span id="m-cat" class="m-cat-tag">Cat</span>
+                    <span id="m-lib" class="m-lib-tag">Lib</span>
+                </div>
+                <h1 id="m-title" class="m-title">Title</h1>
+                <p id="m-author" class="m-author">Author</p>
+            </div>
+
+            <div class="m-spec-box">
+                <div class="m-spec-item" id="row-pages">
+                    <i class="fas fa-file-alt m-spec-icon"></i>
+                    <span class="m-spec-label" data-lang="pages">لاپەڕ</span>
+                    <span class="m-spec-val" id="m-pages">0</span>
+                </div>
+                <div class="m-spec-item" id="row-tahqiq">
+                    <i class="fas fa-check-double m-spec-icon"></i>
+                    <span class="m-spec-label" data-lang="investigation">تەحقیق</span>
+                    <span class="m-spec-val" id="m-tahqiq">-</span>
+                </div>
+                <div class="m-spec-item" id="row-paper">
+                    <i class="fas fa-copy m-spec-icon"></i>
+                    <span class="m-spec-label" data-lang="paper">جورێ کاغەزێ</span>
+                    <span class="m-spec-val" id="m-paper">-</span>
+                </div>
+                <div class="m-spec-item" id="row-volumes">
+                    <i class="fas fa-book m-spec-icon"></i>
+                    <span class="m-spec-label" data-lang="volumes">ژمارا بەرگان</span>
+                    <span class="m-spec-val" id="m-volumes">1</span>
+                </div>
+            </div>
+
+            <div class="m-offers">
+                <div class="m-offer-row" id="m-delivery-row">
+                    <i class="fas fa-truck"></i> 
+                    <span id="m-delivery-text">گەهاندن بێ بەرامبەرە بۆ کڕینا سەرووی <span id="m-free-limit">50,000</span> IQD</span>
+                </div>
+                <div class="m-offer-row" id="m-wholesale-row"><i class="fas fa-tags"></i> <span>داشکاندن هەیە بۆ کڕینا <span id="m-bulk-qty" style="font-weight:bold;">5</span>+ دانە</span></div>
+            </div>
+
+            <h4 class="m-section-title" data-lang="summary">پوختە</h4>
+            <div id="m-desc" class="m-desc-box">...</div>
+            
+            <button class="btn btn-outline" onclick="app.openPreview()">
+                <i class="fas fa-book-reader"></i> <span data-lang="preview">چاڤخشاندن (نموونە)</span>
+            </button>
+
+            <div class="related-books-section">
+                <div class="related-title" data-lang="related">پەرتووکێن هەڤشێوە</div>
+                <div class="related-scroll" id="related-books-container"></div>
+            </div>
+        </div>
+        </div>
+
+        <div class="modal-footer">
+            <div style="flex:1;">
+                <div style="font-size:0.8rem; color:var(--text-light);" data-lang="price">نرخ</div>
+                <div id="m-price" style="font-size:1.4rem; font-weight:900; color:var(--primary);">0 IQD</div>
+            </div>
+            <button class="btn btn-primary" style="flex:1.5;" onclick="app.addToCartFromModal()">
+                <span data-lang="add_to_cart">زیادکرن</span> <i class="fas fa-cart-plus"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- SUPABASE SDK & CONNECTION -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+      const supabaseUrl = 'https://rbchdwwkwfklqqrxnupk.supabase.co';
+      const supabaseKey = 'sb_publishable_RsMe0Xy7MI_kSXKDI5yMeA_JtmpkGIT'; 
+      window.supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+    </script>
+
+    <script src="script.js"></script>
+</body>
+</html>
